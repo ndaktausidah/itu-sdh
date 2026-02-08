@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Panel - Data Login</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { background: #0f172a; color: white; min-height: 100vh; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .header { background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%); padding: 30px; border-radius: 15px; margin-bottom: 20px; }
+        .stats { display: flex; gap: 20px; margin-bottom: 30px; flex-wrap: wrap; }
+        .stat-card { background: #1e293b; padding: 20px; border-radius: 10px; flex: 1; min-width: 200px; }
+        .stat-card h3 { color: #94a3b8; margin-bottom: 10px; }
+        .stat-card .number { font-size: 36px; font-weight: bold; }
+        .controls { background: #1e293b; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+        .btn { padding: 12px 24px; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer; margin: 5px; font-weight: bold; }
+        .refresh-btn { background: #10b981; }
+        .export-btn { background: #8b5cf6; }
+        .clear-btn { background: #ef4444; }
+        table { width: 100%; background: #1e293b; border-radius: 10px; overflow: hidden; border-collapse: collapse; }
+        th, td { padding: 15px; border-bottom: 1px solid #334155; text-align: left; }
+        th { background: #334155; }
+        tr:hover { background: #2d3748; }
+        .map-link { color: #60a5fa; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 ADMIN PANEL - DATA LOGIN</h1>
+            <p>Data dari semua device yang login</p>
+        </div>
+        
+        <div class="stats">
+            <div class="stat-card">
+                <h3>📈 Total Login</h3>
+                <div class="number" id="totalCount">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>📍 Dengan Lokasi</h3>
+                <div class="number" id="locationCount">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>🕒 Update Terakhir</h3>
+                <div class="number" id="lastUpdate">-</div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button class="btn refresh-btn" onclick="loadData()">🔄 Refresh Data</button>
+            <button class="btn export-btn" onclick="exportData()">📥 Export JSON</button>
+            <button class="btn clear-btn" onclick="clearData()">🗑️ Clear All Data</button>
+            <button class="btn" onclick="viewRaw()">📋 View Raw</button>
+        </div>
+        
+        <table id="dataTable">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>📧 Email</th>
+                    <th>🕒 Waktu</th>
+                    <th>📍 Lokasi</th>
+                    <th>📱 Device</th>
+                    <th>🌐 IP</th>
+                    <th>🗺️ Map</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr>
+                    <td colspan="7" style="text-align: center; padding: 40px;">
+                        Loading data...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // ========================
+        // LOAD DATA
+        // ========================
+        function loadData() {
+            // Load dari localStorage
+            const database = JSON.parse(localStorage.getItem('bank_login_db') || '[]');
+            
+            // Update stats
+            document.getElementById('totalCount').textContent = database.length;
+            document.getElementById('locationCount').textContent = 
+                database.filter(d => d.location).length;
+            document.getElementById('lastUpdate').textContent = 
+                new Date().toLocaleTimeString('id-ID');
+            
+            // Update table
+            updateTable(database);
+        }
+        
+        // ========================
+        // UPDATE TABLE
+        // ========================
+        function updateTable(data) {
+            const tbody = document.getElementById('tableBody');
+            
+            if (data.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" style="text-align: center; padding: 40px; color: #94a3b8;">
+                            📭 Belum ada data login
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            // Urutkan dari terbaru
+            const sortedData = [...data].reverse();
+            
+            let html = '';
+            sortedData.forEach((item, index) => {
+                const time = item.time || new Date(item.timestamp).toLocaleString('id-ID');
+                const device = item.platform || 'Unknown';
+                const ip = item.ip || 'unknown';
+                
+                let location = '❌ No GPS';
+                let mapLink = '-';
+                
+                if (item.location) {
+                    const lat = item.location.lat.toFixed(6);
+                    const lng = item.location.lng.toFixed(6);
+                    location = `${lat}, ${lng}`;
+                    mapLink = `
+                        <a href="https://maps.google.com/?q=${lat},${lng}" 
+                           target="_blank" 
+                           class="map-link">
+                            🗺️ View
+                        </a>
+                    `;
+                }
+                
+                html += `
+                    <tr>
+                        <td>${index + 1}</td>
+                        <td><strong style="color: #60a5fa;">${item.email}</strong></td>
+                        <td>${time}</td>
+                        <td>${location}</td>
+                        <td>${device}</td>
+                        <td><code>${ip}</code></td>
+                        <td>${mapLink}</td>
+                    </tr>
+                `;
+            });
+            
+            tbody.innerHTML = html;
+        }
+        
+        // ========================
+        // EXPORT DATA
+        // ========================
+        function exportData() {
+            const database = JSON.parse(localStorage.getItem('bank_login_db') || '[]');
+            
+            if (database.length === 0) {
+                alert('Tidak ada data untuk diexport');
+                return;
+            }
+            
+            const dataStr = JSON.stringify(database, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `bank_data_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            
+            alert(`✅ Data berhasil diexport (${database.length} records)`);
+        }
+        
+        // ========================
+        // CLEAR DATA
+        // ========================
+        function clearData() {
+            if (!confirm('HAPUS SEMUA DATA?\n\nTindakan ini tidak dapat dibatalkan!')) {
+                return;
+            }
+            
+            localStorage.removeItem('bank_login_db');
+            loadData();
+            alert('✅ Semua data telah dihapus');
+        }
+        
+        // ========================
+        // VIEW RAW DATA
+        // ========================
+        function viewRaw() {
+            const database = JSON.parse(localStorage.getItem('bank_login_db') || '[]');
+            
+            if (database.length === 0) {
+                alert('Tidak ada data');
+                return;
+            }
+            
+            const dataStr = JSON.stringify(database, null, 2);
+            alert('📋 Raw Data JSON (first 2000 chars):\n\n' + dataStr.substring(0, 2000));
+        }
+        
+        // ========================
+        // AUTO REFRESH
+        // ========================
+        setInterval(loadData, 3000);
+        
+        // ========================
+        // INITIAL LOAD
+        // ========================
+        document.addEventListener('DOMContentLoaded', function() {
+            loadData();
+            console.log('Admin Panel Loaded');
+        });
+    </script>
+</body>
+</html>
